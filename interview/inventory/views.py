@@ -37,7 +37,19 @@ class InventoryListCreateView(APIView):
         return Response(serializer.data, status=201)
 
     def get(self, request: Request, *args, **kwargs) -> Response:
-        serializer = self.serializer_class(self.get_queryset(), many=True)
+        # Pagination via query params: ?offset=<int>&limit=<int>
+        try:
+            offset = int(request.query_params.get("offset", 0))
+            limit = int(request.query_params.get("limit", 3))
+        except (TypeError, ValueError):
+            return Response({"error": "offset and limit must be integers"}, status=400)
+
+        if offset < 0 or limit <= 0:
+            return Response({"error": "offset must be >= 0 and limit must be > 0"}, status=400)
+
+        queryset = self.get_queryset().order_by("id")
+        paginated_qs = queryset[offset : offset + limit]
+        serializer = self.serializer_class(paginated_qs, many=True)
 
         return Response(serializer.data, status=200)
 
